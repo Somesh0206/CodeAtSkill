@@ -41,7 +41,8 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
 export function formatBriefAsMarkdown(
   analysis: ScopingAnalysis,
   sections: BriefSection[],
-  checklist: ChecklistItem[]
+  checklist: ChecklistItem[],
+  exclusions: string[] = []
 ): string {
   const lines: string[] = [
     '# Project Scoping Brief (BriefReady)',
@@ -70,6 +71,15 @@ export function formatBriefAsMarkdown(
     const mark = item.checked ? 'x' : ' ';
     const statusPrefix = item.status === 'Confirmed' ? '' : '(To be confirmed) ';
     lines.push(`- [${mark}] ${statusPrefix}${item.text}`);
+  }
+
+  if (exclusions.length > 0) {
+    lines.push('');
+    lines.push('## Explicit Out-of-Scope Exclusions');
+    lines.push('');
+    for (const ex of exclusions) {
+      lines.push(`- ${ex}`);
+    }
   }
 
   return lines.join('\n').trim();

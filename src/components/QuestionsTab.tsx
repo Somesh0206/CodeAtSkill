@@ -7,6 +7,7 @@ import {
   Trash2,
   Plus,
   Quote,
+  GitCompareArrows,
 } from 'lucide-react';
 import type { ClientQuestion, CopyTone } from '../types/brief';
 import { formatClientQuestions } from '../utils/clipboard';
@@ -19,6 +20,7 @@ interface QuestionsTabProps {
   onMoveQuestion: (id: string, direction: 'up' | 'down') => void;
   onDeleteQuestion: (id: string) => void;
   onAddQuestion: (text: string) => void;
+  onOpenRevisionDiff?: () => void;
   onNotify: (message: string, tone?: 'success' | 'info' | 'warning') => void;
 }
 
@@ -29,6 +31,7 @@ export function QuestionsTab({
   onMoveQuestion,
   onDeleteQuestion,
   onAddQuestion,
+  onOpenRevisionDiff,
   onNotify,
 }: QuestionsTabProps) {
   const [tone, setTone] = useState<CopyTone>('chat');
@@ -232,6 +235,29 @@ export function QuestionsTab({
           {formattedPreview}
         </pre>
       </div>
+
+      {/* Follow-Up Lifecycle Handoff CTA */}
+      {onOpenRevisionDiff && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200/80 bg-indigo-50/60 px-4 py-3 dark:border-indigo-400/25 dark:bg-indigo-500/12">
+          <div className="flex items-center gap-2.5 text-xs text-indigo-950 dark:text-indigo-100">
+            <GitCompareArrows
+              className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400"
+              aria-hidden="true"
+            />
+            <span>
+              <strong>Got your client&apos;s reply?</strong> Paste it in Revision Diff to
+              auto-upgrade Missing items to Confirmed.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenRevisionDiff}
+            className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+          >
+            Open Revision Diff →
+          </button>
+        </div>
+      )}
     </div>
   );
 }

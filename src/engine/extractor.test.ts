@@ -9,6 +9,11 @@ import {
   runHallucinationGuardrailDemo,
 } from './optionalAi';
 import { processAssistantQuery } from './assistantBrain';
+import {
+  compareClientRevision,
+  generateSuggestedExclusions,
+  SAMPLE_FOLLOWUP_REPLY,
+} from './revisionDiff';
 import { DEMO_SCENARIOS } from '../data/demoRequests';
 import { buildHighlightSegments } from '../utils/highlightSegments';
 import type { Finding } from '../types/brief';
@@ -217,5 +222,19 @@ describe('BriefReady Deterministic Extraction Engine', () => {
       type: 'ANALYZE_TEXT',
       text: 'Build a portfolio website with 3 pages by Friday',
     });
+  });
+
+  it('computes Revision Diff upgrades and Out-of-Scope Exclusions accurately', () => {
+    const initial = 'Build a modern website quickly.';
+    const diff = compareClientRevision(initial, SAMPLE_FOLLOWUP_REPLY);
+
+    expect(diff.scoreBefore).toBe(18);
+    expect(diff.scoreAfter).toBeGreaterThan(70);
+    expect(diff.scoreDelta).toBeGreaterThan(50);
+    expect(diff.upgradedCount).toBeGreaterThanOrEqual(5);
+
+    const initialAnalysis = analyzeClientRequest(initial);
+    const exclusions = generateSuggestedExclusions(initialAnalysis);
+    expect(exclusions.length).toBe(7); // 7 unresolved dimensions get protective exclusion clauses
   });
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   ShieldAlert,
@@ -7,8 +7,13 @@ import {
   Trash2,
   Lock,
   CheckSquare,
+  ShieldBan,
 } from 'lucide-react';
 import type { BriefSection, ChecklistItem, ScopingAnalysis } from '../types/brief';
+import {
+  generateSuggestedExclusions,
+  type ScopeExclusionItem,
+} from '../engine/revisionDiff';
 import {
   downloadMarkdownFile,
   formatBriefAsMarkdown,
@@ -40,7 +45,16 @@ export function BriefChecklistTab({
   onNotify,
 }: BriefChecklistTabProps) {
   const [newTaskText, setNewTaskText] = useState('');
+  const [exclusions, setExclusions] = useState<ScopeExclusionItem[]>(() =>
+    generateSuggestedExclusions(analysis)
+  );
+  const [newExclusionText, setNewExclusionText] = useState('');
 
+  useEffect(() => {
+    setExclusions(generateSuggestedExclusions(analysis));
+  }, [analysis.requestId]);
+
+  const activeExclusionTexts = exclusions.filter((e) => e.included).map((e) => e.text);
   const unresolvedCount = briefSections.filter((s) => !s.isResolved).length;
 
   const handleAddTask = (e: React.FormEvent) => {
@@ -51,8 +65,29 @@ export function BriefChecklistTab({
     setNewTaskText('');
   };
 
+  const handleAddExclusion = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newExclusionText.trim();
+    if (!clean) return;
+    setExclusions((prev) => [
+      ...prev,
+      {
+        id: `excl-custom-${Date.now().toString(36)}`,
+        dimensionId: 'core_features',
+        text: clean,
+        included: true,
+      },
+    ]);
+    setNewExclusionText('');
+  };
+
   const handleDownloadMd = () => {
-    const md = formatBriefAsMarkdown(analysis, briefSections, checklist);
+    const md = formatBriefAsMarkdown(
+      analysis,
+      briefSections,
+      checklist,
+      activeExclusionTexts
+    );
     downloadMarkdownFile(`briefready-${analysis.requestId}.md`, md);
     onNotify('Downloaded BriefReady Markdown summary (.md)', 'success');
   };
@@ -60,7 +95,7 @@ export function BriefChecklistTab({
   return (
     <div className="space-y-6">
       {/* Zero-Guess Brief Lock Banner + Export Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50/80 via-violet-50/60 to-emerald-50/50 p-3.5 dark:border-indigo-400/25 dark:from-indigo-500/15 dark:via-violet-500/10 dark:to-emerald-500/10">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200/80 bg-indigo-50/60 p-3.5 dark:border-indigo-400/25 dark:bg-indigo-500/12">
         <div className="flex items-start gap-2.5">
           <Lock
             className="mt-0.5 h-4 w-4 shrink-0 text-indigo-700 dark:text-indigo-300"
@@ -72,7 +107,7 @@ export function BriefChecklistTab({
             </p>
             <p className="text-xs text-indigo-800/90 dark:text-indigo-200/80">
               {unresolvedCount > 0
-                ? `${unresolvedCount} of 8 dimensions remain marked "To be confirmed". Edits update exported copy immediately.`
+                ? `${unresolvedCount} of 8 dimensions remain marked "To be confirmed". Edits & exclusions update exports live.`
                 : 'All 8 scoping dimensions have confirmed details and are ready to export.'}
             </p>
           </div>
@@ -83,11 +118,13 @@ export function BriefChecklistTab({
             label="Copy Brief"
             copiedLabel="Brief Copied"
             variant="primary"
-            getText={() => formatBriefAsMarkdown(analysis, briefSections, checklist)}
+            getText={() =>
+              formatBriefAsMarkdown(analysis, briefSections, checklist, activeExclusionTexts)
+            }
             onCopied={(ok) =>
               onNotify(
                 ok
-                  ? 'Editable brief copied to clipboard (zero external transmission).'
+                  ? 'Editable brief + exclusions copied to clipboard.'
                   : 'Clipboard copy failed.',
                 ok ? 'success' : 'warning'
               )
@@ -106,7 +143,7 @@ export function BriefChecklistTab({
 
       {/* Inline-Editable 8-Dimension Brief */}
       <div className="space-y-3">
-        <h3 className="text-xs font-bold tracking-wider text-slate-600 uppercase dark:text-slate-400">
+        <h3 className="text-xs font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
           Editable Project Brief (8 Mandatory Dimensions)
         </h3>
 
@@ -116,8 +153,8 @@ export function BriefChecklistTab({
               key={sec.dimensionId}
               className={`rounded-2xl border p-3.5 transition-colors ${
                 sec.isResolved
-                  ? 'border-slate-200/90 bg-white/90 dark:border-white/10 dark:bg-slate-900/70'
-                  : 'border-rose-200/90 bg-rose-50/30 dark:border-rose-500/25 dark:bg-rose-500/8'
+                  ? 'border-slate-200/90 bg-white dark:border-white/10 dark:bg-slate-900/70'
+                  : 'border-rose-200/90 bg-rose-50/25 dark:border-rose-500/25 dark:bg-rose-500/8'
               }`}
             >
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -153,8 +190,85 @@ export function BriefChecklistTab({
         </div>
       </div>
 
+      {/* Explicit Out-of-Scope Exclusions Guard (Scope Creep Shield) */}
+      <div className="space-y-3 rounded-2xl border border-amber-200/80 bg-amber-50/35 p-4 dark:border-amber-500/25 dark:bg-amber-500/8">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldBan
+              className="h-4 w-4 text-amber-700 dark:text-amber-400"
+              aria-hidden="true"
+            />
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Explicit Out-of-Scope Exclusions ({activeExclusionTexts.length})
+              </h3>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                Auto-generated boundary clauses included in your exported brief to block unpaid
+                revisions.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {exclusions.length === 0 ? (
+          <p className="text-xs text-emerald-700 dark:text-emerald-300">
+            All dimensions confirmed — add any custom out-of-scope boundary below if needed.
+          </p>
+        ) : (
+          <ul className="space-y-1.5">
+            {exclusions.map((ex) => (
+              <li
+                key={ex.id}
+                className="flex items-start gap-2.5 rounded-xl border border-amber-200/70 bg-white/85 px-3 py-2 text-xs dark:border-white/10 dark:bg-slate-900/70"
+              >
+                <input
+                  type="checkbox"
+                  checked={ex.included}
+                  onChange={() =>
+                    setExclusions((prev) =>
+                      prev.map((item) =>
+                        item.id === ex.id ? { ...item, included: !item.included } : item
+                      )
+                    )
+                  }
+                  aria-label={`Include exclusion: ${ex.text}`}
+                  className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 cursor-pointer"
+                />
+                <span
+                  className={`flex-1 leading-relaxed ${
+                    ex.included
+                      ? 'text-slate-800 dark:text-slate-200'
+                      : 'text-slate-400 line-through dark:text-slate-500'
+                  }`}
+                >
+                  {ex.text}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <form onSubmit={handleAddExclusion} className="flex gap-2">
+          <input
+            type="text"
+            value={newExclusionText}
+            onChange={(e) => setNewExclusionText(e.target.value)}
+            placeholder="Add a custom out-of-scope exclusion (e.g., Native iOS app store fees excluded)..."
+            className="flex-1 rounded-xl border border-slate-300/90 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/70 dark:text-slate-100"
+          />
+          <button
+            type="submit"
+            disabled={!newExclusionText.trim()}
+            className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-600 disabled:opacity-45 dark:bg-indigo-600 cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Add</span>
+          </button>
+        </form>
+      </div>
+
       {/* Interactive Deliverables Checklist */}
-      <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white/90 p-4 dark:border-white/10 dark:bg-slate-900/70">
+      <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 dark:border-white/10 dark:bg-slate-900/70">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CheckSquare
