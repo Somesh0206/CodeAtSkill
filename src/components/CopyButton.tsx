@@ -14,12 +14,6 @@ interface CopyButtonProps {
 
 let lastAnnouncement = '';
 
-/**
- * Accessible copy button following modern-web-guidance:
- * - Never disabled during feedback (preserves keyboard focus and retries)
- * - Icon swap + visible label + external role="status" live region
- * - Appends \u00A0 on repeated messages so VoiceOver re-announces reliably
- */
 export function CopyButton({
   getText,
   label,
@@ -58,20 +52,20 @@ export function CopyButton({
   };
 
   const baseStyles =
-    'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 cursor-pointer min-h-[32px]';
+    'inline-flex items-center justify-center gap-1.5 rounded-xl font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 cursor-pointer min-h-[32px]';
 
   const sizeStyles = size === 'md' ? 'px-3.5 py-2 text-sm' : 'px-2.5 py-1.5 text-xs';
 
   const variantStyles =
     state === 'copied'
-      ? 'bg-emerald-600 text-white border border-emerald-700 hover:bg-emerald-700'
+      ? 'bg-emerald-600 text-white border border-emerald-700 hover:bg-emerald-700 shadow-xs'
       : state === 'failed'
         ? 'bg-rose-600 text-white border border-rose-700 hover:bg-rose-700'
         : variant === 'primary'
-          ? 'bg-indigo-600 text-white border border-indigo-700 hover:bg-indigo-700 shadow-xs'
+          ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border border-indigo-500/50 hover:shadow-md hover:shadow-indigo-500/25 shadow-xs'
           : variant === 'ghost'
-            ? 'bg-transparent text-slate-700 border border-transparent hover:bg-slate-100'
-            : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 shadow-2xs';
+            ? 'bg-transparent text-slate-700 border border-transparent hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10'
+            : 'bg-white text-slate-700 border border-slate-300/90 hover:bg-slate-50 shadow-2xs dark:bg-slate-800 dark:text-slate-200 dark:border-white/15 dark:hover:bg-slate-700';
 
   return (
     <span className="inline-flex items-center">

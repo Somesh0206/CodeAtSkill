@@ -8,6 +8,7 @@ import {
   redactContactIdentifiers,
   runHallucinationGuardrailDemo,
 } from './optionalAi';
+import { processAssistantQuery } from './assistantBrain';
 import { DEMO_SCENARIOS } from '../data/demoRequests';
 import { buildHighlightSegments } from '../utils/highlightSegments';
 import type { Finding } from '../types/brief';
@@ -181,5 +182,40 @@ describe('BriefReady Deterministic Extraction Engine', () => {
     ]);
     expect(verifiedFindings[0].status).toBe('Confirmed');
     expect(verifiedFindings[1].status).toBe('Missing');
+  });
+
+  it('handles Siri/Google Assistant voice commands accurately without fabricating scope', () => {
+    const analysis = analyzeClientRequest('Build a modern website quickly.');
+
+    const darkRes = processAssistantQuery('Switch to dark mode', analysis, 'light');
+    expect(darkRes.action).toEqual({ type: 'SET_THEME', theme: 'dark' });
+
+    const missingRes = processAssistantQuery("What's missing?", analysis, 'dark');
+    expect(missingRes.text).toContain('Pages & Structure');
+    expect(missingRes.text).toContain('5 mandatory dimension');
+
+    const scoreRes = processAssistantQuery('Explain the clarity score', analysis, 'dark');
+    expect(scoreRes.text).toContain('18/100');
+
+    const confirmRes = processAssistantQuery(
+      'Confirm budget is $2,500',
+      analysis,
+      'dark'
+    );
+    expect(confirmRes.action).toEqual({
+      type: 'OVERRIDE_DIMENSION',
+      dimensionId: 'budget_constraints',
+      note: 'budget is $2,500',
+    });
+
+    const dictateRes = processAssistantQuery(
+      'Analyze: Build a portfolio website with 3 pages by Friday',
+      analysis,
+      'dark'
+    );
+    expect(dictateRes.action).toEqual({
+      type: 'ANALYZE_TEXT',
+      text: 'Build a portfolio website with 3 pages by Friday',
+    });
   });
 });

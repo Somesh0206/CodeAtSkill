@@ -58,7 +58,11 @@ export function FindingsTab({
     <div className="space-y-4">
       {/* Filter Pills */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter findings by status">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filter findings by status"
+        >
           {(
             [
               { key: 'ALL', label: `All (${findings.length})` },
@@ -71,17 +75,17 @@ export function FindingsTab({
               key={tab.key}
               type="button"
               onClick={() => setFilter(tab.key)}
-              className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+              className={`rounded-xl border px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
                 filter === tab.key
-                  ? 'border-indigo-600 bg-indigo-600 text-white'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-500'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800'
               }`}
             >
               {tab.label}
             </button>
           ))}
         </div>
-        <span className="text-[11px] text-slate-500">
+        <span className="text-[11px] text-slate-500 dark:text-slate-400">
           Every Confirmed/Unclear finding cites verbatim text
         </span>
       </div>
@@ -93,10 +97,10 @@ export function FindingsTab({
 
         const groupHeadingStyle =
           statusGroup === 'Confirmed'
-            ? 'text-emerald-800'
+            ? 'text-emerald-800 dark:text-emerald-300'
             : statusGroup === 'Unclear'
-              ? 'text-amber-900'
-              : 'text-rose-800';
+              ? 'text-amber-900 dark:text-amber-300'
+              : 'text-rose-800 dark:text-rose-300';
 
         const GroupIcon =
           statusGroup === 'Confirmed'
@@ -107,7 +111,9 @@ export function FindingsTab({
 
         return (
           <div key={statusGroup} className="space-y-2.5">
-            <div className={`flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase ${groupHeadingStyle}`}>
+            <div
+              className={`flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase ${groupHeadingStyle}`}
+            >
               <GroupIcon className="h-4 w-4" aria-hidden="true" />
               <span>
                 {statusGroup} ({groupItems.length})
@@ -120,19 +126,19 @@ export function FindingsTab({
                 const isEditingThis = editingOverrideId === finding.id;
 
                 const cardBorder = isActive
-                  ? 'border-indigo-500 ring-2 ring-indigo-200 bg-indigo-50/20'
+                  ? 'border-indigo-500 ring-2 ring-indigo-500/30 bg-indigo-50/40 dark:border-indigo-400 dark:bg-indigo-500/15'
                   : finding.status === 'Confirmed'
-                    ? 'border-emerald-200 bg-white hover:border-emerald-300'
+                    ? 'border-emerald-200/80 bg-white/90 hover:border-emerald-300 dark:border-emerald-500/25 dark:bg-slate-900/70 dark:hover:border-emerald-400/50'
                     : finding.status === 'Unclear'
-                      ? 'border-amber-200 bg-white hover:border-amber-300'
-                      : 'border-rose-200/80 bg-rose-50/20 hover:border-rose-300';
+                      ? 'border-amber-200/90 bg-white/90 hover:border-amber-300 dark:border-amber-500/25 dark:bg-slate-900/70 dark:hover:border-amber-400/50'
+                      : 'border-rose-200/70 bg-rose-50/25 hover:border-rose-300 dark:border-rose-500/25 dark:bg-rose-500/8 dark:hover:border-rose-400/45';
 
                 const badgeClass =
                   finding.status === 'Confirmed'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    ? 'bg-emerald-500/12 text-emerald-800 border-emerald-300/60 dark:text-emerald-300 dark:border-emerald-500/30'
                     : finding.status === 'Unclear'
-                      ? 'bg-amber-50 text-amber-900 border-amber-200'
-                      : 'bg-rose-50 text-rose-800 border-rose-200';
+                      ? 'bg-amber-500/12 text-amber-900 border-amber-300/70 dark:text-amber-300 dark:border-amber-500/30'
+                      : 'bg-rose-500/12 text-rose-800 border-rose-300/70 dark:text-rose-300 dark:border-rose-500/30';
 
                 return (
                   <div
@@ -140,11 +146,11 @@ export function FindingsTab({
                     ref={(el) => {
                       cardRefs.current[finding.id] = el;
                     }}
-                    className={`rounded-xl border p-3.5 transition-all ${cardBorder}`}
+                    className={`rounded-2xl border p-3.5 transition-all duration-200 hover:-translate-y-0.5 ${cardBorder}`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-900">
+                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
                           {finding.category}
                         </span>
                         <span
@@ -154,19 +160,18 @@ export function FindingsTab({
                           <span>{finding.status}</span>
                         </span>
                         {finding.vagueTerm && (
-                          <span className="rounded-md bg-amber-100/80 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                          <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 dark:text-amber-200">
                             {finding.vagueTerm.vagueClass} Ambiguity
                           </span>
                         )}
                         {finding.isUserOverridden && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800">
+                          <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800 dark:text-indigo-200">
                             <UserCheck className="h-3 w-3" aria-hidden="true" />
                             Offline Confirmed
                           </span>
                         )}
                       </div>
 
-                      {/* Human-in-the-loop oversight controls (Section 6.4) */}
                       {finding.status !== 'Confirmed' ? (
                         <button
                           type="button"
@@ -174,7 +179,7 @@ export function FindingsTab({
                             setEditingOverrideId(isEditingThis ? null : finding.id);
                             setOverrideInput(finding.userNote ?? '');
                           }}
-                          className="text-[11px] font-medium text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer"
+                          className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 hover:underline dark:text-indigo-400 dark:hover:text-indigo-300 cursor-pointer"
                         >
                           + Confirm from offline call
                         </button>
@@ -182,46 +187,49 @@ export function FindingsTab({
                         <button
                           type="button"
                           onClick={() => onRevertOverride(finding.id)}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-rose-700 cursor-pointer"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 cursor-pointer"
                         >
                           <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                          Revert to Missing
+                          Revert
                         </button>
                       ) : null}
                     </div>
 
-                    <p className="mt-1.5 text-sm text-slate-700">{finding.summary}</p>
+                    <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300">
+                      {finding.summary}
+                    </p>
 
-                    {/* Verbatim Quote Citation Chip (Bidirectional Linking) */}
                     {finding.exactQuote ? (
                       <div className="mt-2.5 flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => onSelectFinding(finding.id)}
-                          className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-left font-mono text-xs text-slate-800 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-600 cursor-pointer"
+                          className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-slate-200/90 bg-slate-50 px-2.5 py-1 text-left font-mono text-xs text-slate-800 transition-colors hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-900 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:border-white/10 dark:bg-slate-950/70 dark:text-slate-200 dark:hover:border-indigo-400/60 dark:hover:bg-indigo-500/20 dark:hover:text-white cursor-pointer"
                           title="Click to scroll and highlight exact phrase in original request"
                         >
-                          <Quote className="h-3.5 w-3.5 shrink-0 text-indigo-500" aria-hidden="true" />
+                          <Quote
+                            className="h-3.5 w-3.5 shrink-0 text-indigo-500 dark:text-indigo-400"
+                            aria-hidden="true"
+                          />
                           <span className="truncate">"{finding.exactQuote}"</span>
                           {finding.startIndex !== null && finding.endIndex !== null && (
-                            <span className="shrink-0 text-[10px] text-slate-400">
+                            <span className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500">
                               [{finding.startIndex}:{finding.endIndex}]
                             </span>
                           )}
                         </button>
                       </div>
                     ) : (
-                      <p className="mt-2 font-mono text-[11px] text-rose-700/80">
-                        No phrase cited — marked To be confirmed (zero invented details)
+                      <p className="mt-2 font-mono text-[11px] text-rose-700/85 dark:text-rose-300/80">
+                        No phrase cited — locked as To be confirmed (zero invented details)
                       </p>
                     )}
 
-                    {/* Inline Offline Confirmation Override Form */}
                     {isEditingThis && (
-                      <div className="mt-3 rounded-lg border border-indigo-200 bg-indigo-50/60 p-3">
+                      <div className="animate-fade-up mt-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 dark:border-indigo-400/30 dark:bg-indigo-500/15">
                         <label
                           htmlFor={`override-${finding.id}`}
-                          className="block text-xs font-semibold text-indigo-950"
+                          className="block text-xs font-semibold text-indigo-950 dark:text-indigo-100"
                         >
                           Record verbal/offline client confirmation (Human-in-the-loop):
                         </label>
@@ -234,13 +242,13 @@ export function FindingsTab({
                             if (e.key === 'Enter') handleSaveOverride(finding.id);
                           }}
                           placeholder="e.g., Client confirmed on call: 4 pages (Home, About, Services, Contact)"
-                          className="mt-1.5 w-full rounded-lg border border-indigo-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                          className="mt-1.5 w-full rounded-xl border border-indigo-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-indigo-400/40 dark:bg-slate-950 dark:text-white"
                         />
                         <div className="mt-2 flex items-center justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => setEditingOverrideId(null)}
-                            className="rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200/70 cursor-pointer"
+                            className="rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-white/10 cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -248,7 +256,7 @@ export function FindingsTab({
                             type="button"
                             onClick={() => handleSaveOverride(finding.id)}
                             disabled={!overrideInput.trim()}
-                            className="rounded-md bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-45 cursor-pointer"
+                            className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-45 cursor-pointer"
                           >
                             Mark Confirmed
                           </button>

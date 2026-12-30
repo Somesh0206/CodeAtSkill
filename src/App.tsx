@@ -11,12 +11,24 @@ import {
   analyzeClientRequest,
   recalculateAfterUserOverride,
 } from './engine/extractor';
-import type { BriefSection, ScopingAnalysis } from './types/brief';
+import type { AssistantAction } from './engine/assistantBrain';
+import type {
+  BriefSection,
+  ScopingAnalysis,
+  ScopingDimensionId,
+} from './types/brief';
+import {
+  copyTextToClipboard,
+  formatBriefAsMarkdown,
+  formatChecklistAsMarkdown,
+  formatClientQuestions,
+} from './utils/clipboard';
 import {
   clearPersistedWorkspace,
   loadPersistedWorkspace,
   savePersistedWorkspace,
 } from './utils/storage';
+import { useTheme } from './hooks/useTheme';
 import { Header } from './components/Header';
 import { SourceWorkspacePane } from './components/SourceWorkspacePane';
 import { ClarityScoreCard } from './components/ClarityScoreCard';
@@ -26,6 +38,7 @@ import { QuestionsTab } from './components/QuestionsTab';
 import { AuditJsonModal } from './components/AuditJsonModal';
 import { LoadingScreen } from './components/LoadingScreen';
 import { PrintableSummary } from './components/PrintableSummary';
+import { BriefAssistantOrb } from './components/BriefAssistantOrb';
 import { ToastRegion, type ToastMessage } from './components/ToastRegion';
 
 type RightTab = 'findings' | 'brief' | 'questions';
@@ -48,6 +61,7 @@ function getInitialWorkspace(): {
 }
 
 export function App() {
+  const { theme, setTheme, toggleTheme } = useTheme();
   const initial = getInitialWorkspace();
   const [draftInput, setDraftInput] = useState<string>(initial.draftInput);
   const [analysis, setAnalysis] = useState<ScopingAnalysis | null>(initial.analysis);
@@ -55,10 +69,11 @@ export function App() {
   const [activeTab, setActiveTab] = useState<RightTab>('findings');
   const [activeFindingId, setActiveFindingId] = useState<string | null>(null);
   const [isAuditOpen, setIsAuditOpen] = useState(false);
+  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
+  const [scanPulseKey, setScanPulseKey] = useState(0);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Persist workspace safely to browser localStorage (Section 5.2)
   useEffect(() => {
     savePersistedWorkspace({ draftInput, analysis, activeDemoId });
   }, [draftInput, analysis, activeDemoId]);
@@ -75,29 +90,41 @@ export function App() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const handleAnalyze = (overrideText?: string) => {
-    const textToAnalyze = overrideText ?? draftInput;
-    const result = analyzeClientRequest(textToAnalyze);
-    setAnalysis(result);
-    setActiveFindingId(null);
-    if (textToAnalyze.trim()) {
-      notify(
-        `Analysed locally: ${result.scoreBreakdown.confirmedDimensions} confirmed, ${result.scoreBreakdown.unclearDimensions} unclear, ${result.scoreBreakdown.missingDimensions} missing.`,
-        'info'
-      );
-    }
-  };
+  const handleAnalyze = useCallback(
+    (overrideText?: string) => {
+      const textToAnalyze = overrideText ?? draftInput;
+      if (overrideText !== undefined) {
+        setDraftInput(overrideText);
+        setActiveDemoId(null);
+      }
+      const result = analyzeClientRequest(textToAnalyze);
+      setAnalysis(result);
+      setActiveFindingId(null);
+      setScanPulseKey((k) => k + 1);
+      if (textToAnalyze.trim()) {
+        notify(
+          `Analysed locally: ${result.scoreBreakdown.confirmedDimensions} confirmed, ${result.scoreBreakdown.unclearDimensions} unclear, ${result.scoreBreakdown.missingDimensions} missing.`,
+          'info'
+        );
+      }
+    },
+    [draftInput, notify]
+  );
 
-  const handleSelectDemo = (demoId: string) => {
-    const demo = DEMO_SCENARIOS.find((d) => d.id === demoId);
-    if (!demo) return;
-    setDraftInput(demo.rawText);
-    setActiveDemoId(demo.id);
-    const result = analyzeClientRequest(demo.rawText);
-    setAnalysis(result);
-    setActiveFindingId(null);
-    notify(`Loaded "${demo.title}" scenario (Clarity Score: ${result.clarityScore}/100).`, 'info');
-  };
+  const handleSelectDemo = useCallback(
+    (demoId: string) => {
+      const demo = DEMO_SCENARIOS.find((d) => d.id === demoId);
+      if (!demo) return;
+      setDraftInput(demo.rawText);
+      setActiveDemoId(demo.id);
+      const result = analyzeClientRequest(demo.rawText);
+      setAnalysis(result);
+      setActiveFindingId(null);
+      setScanPulseKey((k) => k + 1);
+      notify(`Loaded "${demo.title}" scenario (Clarity Score: ${result.clarityScore}/100).`, 'info');
+    },
+    [notify]
+  );
 
   const handleDraftChange = (val: string) => {
     setDraftInput(val);
@@ -118,29 +145,42 @@ export function App() {
     setActiveTab('findings');
   };
 
-  const handleOverrideFinding = (findingId: string, verifiedNote: string) => {
+  const handleSelectDimensionFromRadar = (dimensionId: ScopingDimensionId) => {
     if (!analysis) return;
-    const updatedFindings = analysis.findings.map((f) => {
-      if (f.id !== findingId) return f;
-      return {
-        ...f,
-        status: 'Confirmed' as const,
-        summary: verifiedNote,
-        isUserOverridden: true,
-        userNote: verifiedNote,
-      };
-    });
-    const next = recalculateAfterUserOverride(analysis, updatedFindings);
-    setAnalysis(next);
-    notify(
-      `Marked confirmed with offline context. Clarity Score updated to ${next.clarityScore}/100.`,
-      'success'
-    );
+    const match =
+      analysis.findings.find((f) => f.dimensionId === dimensionId && f.status !== 'Missing') ??
+      analysis.findings.find((f) => f.dimensionId === dimensionId);
+    if (match) {
+      setActiveFindingId(match.id);
+      setActiveTab('findings');
+    }
   };
+
+  const handleOverrideFinding = useCallback(
+    (findingId: string, verifiedNote: string) => {
+      if (!analysis) return;
+      const updatedFindings = analysis.findings.map((f) => {
+        if (f.id !== findingId) return f;
+        return {
+          ...f,
+          status: 'Confirmed' as const,
+          summary: verifiedNote,
+          isUserOverridden: true,
+          userNote: verifiedNote,
+        };
+      });
+      const next = recalculateAfterUserOverride(analysis, updatedFindings);
+      setAnalysis(next);
+      notify(
+        `Marked confirmed with offline context. Clarity Score updated to ${next.clarityScore}/100.`,
+        'success'
+      );
+    },
+    [analysis, notify]
+  );
 
   const handleRevertOverride = (findingId: string) => {
     if (!analysis) return;
-    // Re-analyse fresh from immutable rawText to guarantee exact deterministic restoration
     const fresh = analyzeClientRequest(analysis.rawText);
     const freshTarget = fresh.findings.find((f) => f.id === findingId);
     const updatedFindings = analysis.findings.map((f) => {
@@ -158,6 +198,87 @@ export function App() {
     notify('Reverted offline override back to deterministic source classification.', 'info');
   };
 
+  const handleAssistantAction = useCallback(
+    (action: AssistantAction) => {
+      switch (action.type) {
+        case 'SET_THEME':
+          setTheme(action.theme);
+          break;
+        case 'TOGGLE_THEME':
+          toggleTheme();
+          break;
+        case 'LOAD_DEMO':
+          handleSelectDemo(action.demoId);
+          break;
+        case 'ANALYZE_TEXT':
+          handleAnalyze(action.text);
+          setActiveTab('findings');
+          break;
+        case 'SWITCH_TAB':
+          setActiveTab(action.tab);
+          break;
+        case 'OPEN_AUDIT':
+          setIsAuditOpen(true);
+          break;
+        case 'COPY_QUESTIONS':
+          if (analysis) {
+            void copyTextToClipboard(
+              formatClientQuestions(analysis.clientQuestions, action.tone)
+            ).then((ok) =>
+              notify(
+                ok ? `Copied client questions (${action.tone} mode).` : 'Clipboard copy failed.',
+                ok ? 'success' : 'warning'
+              )
+            );
+          }
+          break;
+        case 'COPY_BRIEF':
+          if (analysis) {
+            void copyTextToClipboard(
+              formatBriefAsMarkdown(analysis, analysis.briefSections, analysis.checklist)
+            ).then((ok) =>
+              notify(
+                ok ? 'Copied editable brief to clipboard.' : 'Clipboard copy failed.',
+                ok ? 'success' : 'warning'
+              )
+            );
+          }
+          break;
+        case 'COPY_CHECKLIST':
+          if (analysis) {
+            void copyTextToClipboard(formatChecklistAsMarkdown(analysis.checklist)).then((ok) =>
+              notify(
+                ok ? 'Copied checklist to clipboard.' : 'Clipboard copy failed.',
+                ok ? 'success' : 'warning'
+              )
+            );
+          }
+          break;
+        case 'OVERRIDE_DIMENSION':
+          if (analysis) {
+            const target = analysis.findings.find(
+              (f) => f.dimensionId === action.dimensionId && f.status !== 'Confirmed'
+            );
+            if (target) {
+              handleOverrideFinding(target.id, action.note);
+              setActiveTab('findings');
+              setActiveFindingId(target.id);
+            }
+          }
+          break;
+      }
+    },
+    [
+      analysis,
+      handleAnalyze,
+      handleOverrideFinding,
+      handleSelectDemo,
+      notify,
+      setTheme,
+      toggleTheme,
+    ]
+  );
+
   const handleUpdateBriefSection = (
     dimensionId: BriefSection['dimensionId'],
     content: string
@@ -171,7 +292,11 @@ export function App() {
         content,
         isUserEdited: true,
         isResolved: !looksUnresolved,
-        status: !looksUnresolved ? ('Confirmed' as const) : sec.status === 'Confirmed' ? ('Unclear' as const) : sec.status,
+        status: !looksUnresolved
+          ? ('Confirmed' as const)
+          : sec.status === 'Confirmed'
+            ? ('Unclear' as const)
+            : sec.status,
       };
     });
     setAnalysis({ ...analysis, briefSections: updatedSections });
@@ -289,18 +414,31 @@ export function App() {
     analysis?.clientQuestions.filter((q) => q.included).length ?? 0;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="bg-dot-grid relative min-h-screen overflow-x-clip bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-slate-950 dark:text-slate-100">
+      {/* Ambient Floating Aurora Mesh Backdrop */}
+      <div
+        aria-hidden="true"
+        className="no-print pointer-events-none fixed inset-0 -z-0 overflow-hidden"
+      >
+        <div className="animate-mesh-slow absolute -top-32 -left-24 h-[460px] w-[460px] rounded-full bg-indigo-500/16 blur-3xl dark:bg-indigo-600/20" />
+        <div className="animate-mesh-delayed absolute top-1/4 -right-24 h-[420px] w-[420px] rounded-full bg-emerald-400/14 blur-3xl dark:bg-emerald-500/14" />
+        <div className="animate-mesh-slow absolute -bottom-36 left-1/3 h-[380px] w-[380px] rounded-full bg-violet-500/12 blur-3xl dark:bg-violet-600/18" />
+      </div>
+
       {showSplash && <LoadingScreen onComplete={() => setShowSplash(false)} />}
 
       <Header
         analysis={analysis}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onOpenAssistant={() => setIsAssistantOpen(true)}
         onOpenAudit={() => setIsAuditOpen(true)}
         onPrint={() => window.print()}
         onClearAll={handleClearAll}
         onReplayIntro={() => setShowSplash(true)}
       />
 
-      <main className="no-print mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
+      <main className="no-print relative z-10 mx-auto max-w-[1440px] px-4 pt-6 pb-28 sm:px-6">
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* LEFT PANE: Immutable Source Verification Workspace */}
           <div className="lg:col-span-5 lg:sticky lg:top-20">
@@ -309,6 +447,7 @@ export function App() {
               analysis={analysis}
               activeDemoId={activeDemoId}
               activeFindingId={activeFindingId}
+              scanPulseKey={scanPulseKey}
               onDraftChange={handleDraftChange}
               onAnalyze={handleAnalyze}
               onSelectDemo={handleSelectDemo}
@@ -320,29 +459,33 @@ export function App() {
           <div className="flex flex-col gap-4 lg:col-span-7">
             {hasAnalyzedContent && analysis ? (
               <>
-                <ClarityScoreCard breakdown={analysis.scoreBreakdown} />
+                <ClarityScoreCard
+                  breakdown={analysis.scoreBreakdown}
+                  findings={analysis.findings}
+                  onSelectDimension={handleSelectDimensionFromRadar}
+                />
 
                 {/* Workspace Navigation Tabs */}
-                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+                <div className="animate-fade-up overflow-hidden rounded-3xl border border-slate-200/80 bg-white/85 shadow-lg shadow-slate-200/40 backdrop-blur-xl transition-colors dark:border-white/10 dark:bg-slate-900/75 dark:shadow-black/30">
                   <div
                     role="tablist"
                     aria-label="Scoping workspace sections"
-                    className="flex flex-wrap border-b border-slate-200 bg-slate-50/70 px-2 pt-2"
+                    className="flex flex-wrap border-b border-slate-200/80 bg-slate-50/70 px-2 pt-2 dark:border-white/10 dark:bg-slate-950/50"
                   >
                     <button
                       type="button"
                       role="tab"
                       aria-selected={activeTab === 'findings'}
                       onClick={() => setActiveTab('findings')}
-                      className={`inline-flex items-center gap-1.5 rounded-t-xl border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 rounded-t-2xl border-b-2 px-4 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
                         activeTab === 'findings'
-                          ? 'border-indigo-600 bg-white text-indigo-700'
-                          : 'border-transparent text-slate-600 hover:text-slate-900'
+                          ? 'border-indigo-600 bg-white text-indigo-700 dark:border-indigo-400 dark:bg-slate-900/90 dark:text-indigo-300'
+                          : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                       }`}
                     >
                       <ListChecks className="h-4 w-4" aria-hidden="true" />
                       <span>Findings &amp; Citations</span>
-                      <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-700">
+                      <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-700 dark:bg-white/10 dark:text-slate-300">
                         {analysis.findings.length}
                       </span>
                     </button>
@@ -352,10 +495,10 @@ export function App() {
                       role="tab"
                       aria-selected={activeTab === 'brief'}
                       onClick={() => setActiveTab('brief')}
-                      className={`inline-flex items-center gap-1.5 rounded-t-xl border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 rounded-t-2xl border-b-2 px-4 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
                         activeTab === 'brief'
-                          ? 'border-indigo-600 bg-white text-indigo-700'
-                          : 'border-transparent text-slate-600 hover:text-slate-900'
+                          ? 'border-indigo-600 bg-white text-indigo-700 dark:border-indigo-400 dark:bg-slate-900/90 dark:text-indigo-300'
+                          : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                       }`}
                     >
                       <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
@@ -367,15 +510,15 @@ export function App() {
                       role="tab"
                       aria-selected={activeTab === 'questions'}
                       onClick={() => setActiveTab('questions')}
-                      className={`inline-flex items-center gap-1.5 rounded-t-xl border-b-2 px-4 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 rounded-t-2xl border-b-2 px-4 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
                         activeTab === 'questions'
-                          ? 'border-indigo-600 bg-white text-indigo-700'
-                          : 'border-transparent text-slate-600 hover:text-slate-900'
+                          ? 'border-indigo-600 bg-white text-indigo-700 dark:border-indigo-400 dark:bg-slate-900/90 dark:text-indigo-300'
+                          : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                       }`}
                     >
                       <MessageCircleQuestion className="h-4 w-4" aria-hidden="true" />
                       <span>Client Questions</span>
-                      <span className="rounded-full bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] text-indigo-700">
+                      <span className="rounded-full bg-indigo-500/12 px-1.5 py-0.5 font-mono text-[10px] text-indigo-700 dark:text-indigo-300">
                         {includedQuestionCount}
                       </span>
                     </button>
@@ -421,24 +564,23 @@ export function App() {
                 </div>
               </>
             ) : (
-              /* Graceful Empty State */
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-                  <ScanSearch className="h-6 w-6" aria-hidden="true" />
+              <div className="animate-fade-up flex flex-col items-center justify-center rounded-3xl border border-dashed border-slate-300 bg-white/80 px-6 py-16 text-center backdrop-blur-xl dark:border-white/15 dark:bg-slate-900/60">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-tr from-indigo-500/15 to-emerald-500/15 text-indigo-600 dark:text-indigo-400">
+                  <ScanSearch className="h-7 w-7" aria-hidden="true" />
                 </div>
-                <h2 className="mt-4 text-base font-bold text-slate-900">
-                  Paste a client request to inspect scope without guesswork
+                <h2 className="mt-4 text-base font-bold text-slate-900 dark:text-white">
+                  Paste or dictate a client request to inspect scope without guesswork
                 </h2>
-                <p className="mt-1.5 max-w-md text-sm text-slate-500">
+                <p className="mt-1.5 max-w-md text-sm text-slate-500 dark:text-slate-400">
                   BriefReady extracts only verifiable facts with verbatim character quotes, flags
                   subjective trap words, and leaves unresolved dimensions clearly marked{' '}
-                  <strong className="text-rose-700">To be confirmed</strong>.
+                  <strong className="text-rose-700 dark:text-rose-300">To be confirmed</strong>.
                 </p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
                   <button
                     type="button"
                     onClick={() => handleSelectDemo('vague-website')}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:shadow-md cursor-pointer"
                   >
                     <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                     <span>Try Benchmark: "Build a modern website quickly."</span>
@@ -449,6 +591,15 @@ export function App() {
           </div>
         </div>
       </main>
+
+      {/* Siri / Google Assistant Floating Voice & Chat Orb */}
+      <BriefAssistantOrb
+        analysis={analysis}
+        theme={theme}
+        isOpen={isAssistantOpen}
+        onToggleOpen={setIsAssistantOpen}
+        onExecuteAction={handleAssistantAction}
+      />
 
       <PrintableSummary analysis={analysis} />
 

@@ -48,17 +48,19 @@ export function QuestionsTab({
   return (
     <div className="space-y-5">
       {/* Tone-Adaptive Switcher + Primary Copy Button */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 dark:border-white/10 dark:bg-slate-950/60">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-slate-700">Reply Format:</span>
-          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
+          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Reply Format:
+          </span>
+          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-xs dark:border-white/10 dark:bg-slate-900">
             <button
               type="button"
               onClick={() => setTone('chat')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                 tone === 'chat'
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
@@ -67,10 +69,10 @@ export function QuestionsTab({
             <button
               type="button"
               onClick={() => setTone('email')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                 tone === 'email'
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               <Mail className="h-3.5 w-3.5" aria-hidden="true" />
@@ -98,16 +100,16 @@ export function QuestionsTab({
       {/* Prioritised Questions Editor */}
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-bold tracking-wider text-slate-600 uppercase">
+          <h3 className="text-xs font-bold tracking-wider text-slate-600 uppercase dark:text-slate-400">
             Prioritised Clarification Questions ({includedCount} selected)
           </h3>
-          <span className="text-[11px] text-slate-500">
-            Capped to top 5–7 blockers by default so clients actually reply
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            Capped to top 5–7 blockers by default
           </span>
         </div>
 
         {questions.length === 0 ? (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-xs text-emerald-800">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-500/10 p-4 text-xs text-emerald-800 dark:border-emerald-500/30 dark:text-emerald-300">
             No unresolved questions! All scoping dimensions are confirmed.
           </div>
         ) : (
@@ -115,18 +117,18 @@ export function QuestionsTab({
             {questions.map((q, index) => {
               const priorityBadge =
                 q.priority === 'High'
-                  ? 'border-rose-200 bg-rose-50 text-rose-800'
+                  ? 'border-rose-300/70 bg-rose-500/12 text-rose-800 dark:border-rose-500/35 dark:text-rose-300'
                   : q.priority === 'Medium'
-                    ? 'border-amber-200 bg-amber-50 text-amber-900'
-                    : 'border-slate-200 bg-slate-100 text-slate-700';
+                    ? 'border-amber-300/70 bg-amber-500/12 text-amber-900 dark:border-amber-500/35 dark:text-amber-300'
+                    : 'border-slate-200 bg-slate-100 text-slate-700 dark:border-white/15 dark:bg-slate-800 dark:text-slate-300';
 
               return (
                 <li
                   key={q.id}
-                  className={`rounded-xl border p-3 transition-opacity ${
+                  className={`rounded-2xl border p-3 transition-all ${
                     q.included
-                      ? 'border-slate-200 bg-white'
-                      : 'border-slate-200/70 bg-slate-50/60 opacity-60'
+                      ? 'border-slate-200/90 bg-white/90 dark:border-white/10 dark:bg-slate-900/70'
+                      : 'border-slate-200/60 bg-slate-50/50 opacity-55 dark:border-white/5 dark:bg-slate-950/40'
                   }`}
                 >
                   <div className="flex items-start gap-2.5">
@@ -146,7 +148,7 @@ export function QuestionsTab({
                           {q.priority} Priority
                         </span>
                         {q.sourceQuote && (
-                          <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] text-amber-900 border border-amber-200/70">
+                          <span className="inline-flex items-center gap-1 rounded-md border border-amber-300/60 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-900 dark:border-amber-500/30 dark:text-amber-200">
                             <Quote className="h-2.5 w-2.5" aria-hidden="true" />
                             <span>"{q.sourceQuote}"</span>
                           </span>
@@ -158,7 +160,7 @@ export function QuestionsTab({
                         onChange={(e) => onUpdateQuestionText(q.id, e.target.value)}
                         rows={2}
                         aria-label={`Edit question ${index + 1}`}
-                        className="w-full resize-none rounded-lg border border-transparent bg-transparent text-xs leading-relaxed text-slate-800 hover:border-slate-200 focus:border-indigo-400 focus:bg-slate-50/60 focus:px-2 focus:py-1 focus:outline-none"
+                        className="w-full resize-none rounded-lg border border-transparent bg-transparent text-xs leading-relaxed text-slate-800 hover:border-slate-200 focus:border-indigo-400 focus:bg-slate-50/60 focus:px-2 focus:py-1 focus:outline-none dark:text-slate-200 dark:hover:border-white/15 dark:focus:bg-slate-950"
                       />
                     </div>
 
@@ -168,7 +170,7 @@ export function QuestionsTab({
                         onClick={() => onMoveQuestion(q.id, 'up')}
                         disabled={index === 0}
                         aria-label="Move question up"
-                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-white/10 dark:hover:text-white cursor-pointer"
                       >
                         <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -177,7 +179,7 @@ export function QuestionsTab({
                         onClick={() => onMoveQuestion(q.id, 'down')}
                         disabled={index === questions.length - 1}
                         aria-label="Move question down"
-                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 dark:hover:bg-white/10 dark:hover:text-white cursor-pointer"
                       >
                         <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -185,7 +187,7 @@ export function QuestionsTab({
                         type="button"
                         onClick={() => onDeleteQuestion(q.id)}
                         aria-label="Delete question"
-                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15 dark:hover:text-rose-400 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -203,12 +205,12 @@ export function QuestionsTab({
             value={newQuestion}
             onChange={(e) => setNewQuestion(e.target.value)}
             placeholder="Add a custom clarification question..."
-            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+            className="flex-1 rounded-xl border border-slate-300/90 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-white/15 dark:bg-slate-950/70 dark:text-slate-100 dark:placeholder:text-slate-500"
           />
           <button
             type="submit"
             disabled={!newQuestion.trim()}
-            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-45 cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-600 disabled:opacity-45 dark:bg-indigo-600 dark:hover:bg-indigo-500 cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Add</span>
@@ -217,7 +219,7 @@ export function QuestionsTab({
       </div>
 
       {/* Live Formatted Message Preview */}
-      <div className="rounded-2xl border border-slate-200 bg-slate-900 p-4 text-slate-100">
+      <div className="rounded-2xl border border-slate-800 bg-slate-950 p-4 text-slate-100 shadow-inner dark:border-white/10">
         <div className="mb-2 flex items-center justify-between">
           <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
             Live Copy Preview ({tone === 'chat' ? 'Chat Message' : 'Professional Email'})
