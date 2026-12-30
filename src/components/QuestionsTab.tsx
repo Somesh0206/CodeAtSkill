@@ -1,0 +1,235 @@
+import { useState } from 'react';
+import {
+  MessageSquare,
+  Mail,
+  ArrowUp,
+  ArrowDown,
+  Trash2,
+  Plus,
+  Quote,
+} from 'lucide-react';
+import type { ClientQuestion, CopyTone } from '../types/brief';
+import { formatClientQuestions } from '../utils/clipboard';
+import { CopyButton } from './CopyButton';
+
+interface QuestionsTabProps {
+  questions: ClientQuestion[];
+  onToggleQuestion: (id: string) => void;
+  onUpdateQuestionText: (id: string, text: string) => void;
+  onMoveQuestion: (id: string, direction: 'up' | 'down') => void;
+  onDeleteQuestion: (id: string) => void;
+  onAddQuestion: (text: string) => void;
+  onNotify: (message: string, tone?: 'success' | 'info' | 'warning') => void;
+}
+
+export function QuestionsTab({
+  questions,
+  onToggleQuestion,
+  onUpdateQuestionText,
+  onMoveQuestion,
+  onDeleteQuestion,
+  onAddQuestion,
+  onNotify,
+}: QuestionsTabProps) {
+  const [tone, setTone] = useState<CopyTone>('chat');
+  const [newQuestion, setNewQuestion] = useState('');
+
+  const includedCount = questions.filter((q) => q.included).length;
+  const formattedPreview = formatClientQuestions(questions, tone);
+
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newQuestion.trim();
+    if (!clean) return;
+    onAddQuestion(clean);
+    setNewQuestion('');
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Tone-Adaptive Switcher + Primary Copy Button */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-slate-700">Reply Format:</span>
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setTone('chat')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                tone === 'chat'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Chat Mode</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTone('email')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                tone === 'email'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Professional Email</span>
+            </button>
+          </div>
+        </div>
+
+        <CopyButton
+          label={`Copy Client Questions (${tone === 'chat' ? 'Chat' : 'Email'})`}
+          copiedLabel="Questions Copied"
+          variant="primary"
+          getText={() => formatClientQuestions(questions, tone)}
+          onCopied={(ok) =>
+            onNotify(
+              ok
+                ? `Copied ${includedCount} prioritised client questions (${tone === 'chat' ? 'Chat' : 'Email'} mode).`
+                : 'Clipboard copy failed.',
+              ok ? 'success' : 'warning'
+            )
+          }
+        />
+      </div>
+
+      {/* Prioritised Questions Editor */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-bold tracking-wider text-slate-600 uppercase">
+            Prioritised Clarification Questions ({includedCount} selected)
+          </h3>
+          <span className="text-[11px] text-slate-500">
+            Capped to top 5–7 blockers by default so clients actually reply
+          </span>
+        </div>
+
+        {questions.length === 0 ? (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-xs text-emerald-800">
+            No unresolved questions! All scoping dimensions are confirmed.
+          </div>
+        ) : (
+          <ul className="space-y-2">
+            {questions.map((q, index) => {
+              const priorityBadge =
+                q.priority === 'High'
+                  ? 'border-rose-200 bg-rose-50 text-rose-800'
+                  : q.priority === 'Medium'
+                    ? 'border-amber-200 bg-amber-50 text-amber-900'
+                    : 'border-slate-200 bg-slate-100 text-slate-700';
+
+              return (
+                <li
+                  key={q.id}
+                  className={`rounded-xl border p-3 transition-opacity ${
+                    q.included
+                      ? 'border-slate-200 bg-white'
+                      : 'border-slate-200/70 bg-slate-50/60 opacity-60'
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={q.included}
+                      onChange={() => onToggleQuestion(q.id)}
+                      aria-label={`Include question ${index + 1} in copy output`}
+                      className="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                    />
+
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${priorityBadge}`}
+                        >
+                          {q.priority} Priority
+                        </span>
+                        {q.sourceQuote && (
+                          <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] text-amber-900 border border-amber-200/70">
+                            <Quote className="h-2.5 w-2.5" aria-hidden="true" />
+                            <span>"{q.sourceQuote}"</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <textarea
+                        value={q.text}
+                        onChange={(e) => onUpdateQuestionText(q.id, e.target.value)}
+                        rows={2}
+                        aria-label={`Edit question ${index + 1}`}
+                        className="w-full resize-none rounded-lg border border-transparent bg-transparent text-xs leading-relaxed text-slate-800 hover:border-slate-200 focus:border-indigo-400 focus:bg-slate-50/60 focus:px-2 focus:py-1 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onMoveQuestion(q.id, 'up')}
+                        disabled={index === 0}
+                        aria-label="Move question up"
+                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onMoveQuestion(q.id, 'down')}
+                        disabled={index === questions.length - 1}
+                        aria-label="Move question down"
+                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30 cursor-pointer"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteQuestion(q.id)}
+                        aria-label="Delete question"
+                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        <form onSubmit={handleAdd} className="flex gap-2">
+          <input
+            type="text"
+            value={newQuestion}
+            onChange={(e) => setNewQuestion(e.target.value)}
+            placeholder="Add a custom clarification question..."
+            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!newQuestion.trim()}
+            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-45 cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Add</span>
+          </button>
+        </form>
+      </div>
+
+      {/* Live Formatted Message Preview */}
+      <div className="rounded-2xl border border-slate-200 bg-slate-900 p-4 text-slate-100">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+            Live Copy Preview ({tone === 'chat' ? 'Chat Message' : 'Professional Email'})
+          </span>
+          <span className="font-mono text-[10px] text-emerald-400">
+            Ready to paste
+          </span>
+        </div>
+        <pre className="max-h-56 overflow-y-auto whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-200">
+          {formattedPreview}
+        </pre>
+      </div>
+    </div>
+  );
+}
