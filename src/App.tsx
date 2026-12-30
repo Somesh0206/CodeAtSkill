@@ -24,6 +24,7 @@ import { FindingsTab } from './components/FindingsTab';
 import { BriefChecklistTab } from './components/BriefChecklistTab';
 import { QuestionsTab } from './components/QuestionsTab';
 import { AuditJsonModal } from './components/AuditJsonModal';
+import { LoadingScreen } from './components/LoadingScreen';
 import { PrintableSummary } from './components/PrintableSummary';
 import { ToastRegion, type ToastMessage } from './components/ToastRegion';
 
@@ -54,6 +55,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<RightTab>('findings');
   const [activeFindingId, setActiveFindingId] = useState<string | null>(null);
   const [isAuditOpen, setIsAuditOpen] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   // Persist workspace safely to browser localStorage (Section 5.2)
@@ -288,11 +290,14 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
+      {showSplash && <LoadingScreen onComplete={() => setShowSplash(false)} />}
+
       <Header
         analysis={analysis}
         onOpenAudit={() => setIsAuditOpen(true)}
         onPrint={() => window.print()}
         onClearAll={handleClearAll}
+        onReplayIntro={() => setShowSplash(true)}
       />
 
       <main className="no-print mx-auto max-w-[1440px] px-4 py-6 sm:px-6">

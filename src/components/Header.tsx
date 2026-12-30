@@ -1,4 +1,4 @@
-import { ShieldCheck, FileCode2, Printer, Trash2, Lock } from 'lucide-react';
+import { FileCode2, Printer, Trash2, Lock } from 'lucide-react';
 import type { ScopingAnalysis } from '../types/brief';
 
 interface HeaderProps {
@@ -6,9 +6,16 @@ interface HeaderProps {
   onOpenAudit: () => void;
   onPrint: () => void;
   onClearAll: () => void;
+  onReplayIntro: () => void;
 }
 
-export function Header({ analysis, onOpenAudit, onPrint, onClearAll }: HeaderProps) {
+export function Header({
+  analysis,
+  onOpenAudit,
+  onPrint,
+  onClearAll,
+  onReplayIntro,
+}: HeaderProps) {
   const score = analysis?.clarityScore ?? 0;
   const scoreBadgeClass =
     score >= 75
@@ -21,9 +28,18 @@ export function Header({ analysis, onOpenAudit, onPrint, onClearAll }: HeaderPro
     <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
-            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-          </div>
+          <button
+            type="button"
+            onClick={onReplayIntro}
+            title="BriefReady — Click to preview branded loading screen"
+            className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xs transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-indigo-600 cursor-pointer"
+          >
+            <img
+              src="/logo.png"
+              alt="BriefReady Logo"
+              className="h-full w-full rounded-lg object-contain"
+            />
+          </button>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
